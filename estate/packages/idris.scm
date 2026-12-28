@@ -34,6 +34,17 @@
            #:phases
            #~(modify-phases %standard-phases
                (delete 'configure)
+               ;; Idris 2 writes a "#!/bin/sh" launcher for every program it
+               ;; compiles, itself included.  The build environment has no /bin/sh,
+               ;; so "make libs" could not run the compiler it had just built.
+               ;; Patch the source and the Scheme seed that generates it.
+               (add-after 'unpack 'patch-launcher-shell
+                 (lambda* (#:key inputs #:allow-other-keys)
+                   (substitute* (list "src/Compiler/Scheme/Chez.idr"
+                                      "src/Compiler/Scheme/ChezSep.idr"
+                                      "bootstrap/idris2_app/idris2.ss")
+                     (("#!/bin/sh")
+                      (string-append "#!" (search-input-file inputs "/bin/sh"))))))
                (add-after 'unpack 'patch-shebangs-of-bootstrap
                  (lambda _
                    (patch-shebang "bootstrap-stage1-chez.sh")
